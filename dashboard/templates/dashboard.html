@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item active">Dashboard</li>
+{% endblock %}
+
+{% block content %}
+
+<!-- ══ Page header ══ -->
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="bi bi-speedometer2 me-2"></i>SOC Overview</h1>
+        <p class="page-subtitle">Surveillance temps réel — WIDS/WIPS Engine</p>
+    </div>
+    <div class="page-header-actions">
+        <span class="badge-ts">Dernière MAJ: <span id="lastUpdate">--:--:--</span></span>
+    </div>
+</div>
+
+<!-- ══ KPI Cards ══ -->
+<div class="kpi-grid">
+
+    <div class="kpi-card" data-kpi="total_alerts">
+        <div class="kpi-icon bg-blue">
+            <i class="bi bi-bell-fill"></i>
+        </div>
+        <div class="kpi-body">
+            <div class="kpi-value" id="kpi-total_alerts">{{ total_alerts }}</div>
+            <div class="kpi-label">Total Alertes</div>
+            <div class="kpi-sub"><i class="bi bi-clock me-1"></i>Cumul total</div>
+        </div>
+        <div class="kpi-trend">
+            <div class="sparkline-bar"></div>
+        </div>
+    </div>
+
+    <div class="kpi-card" data-kpi="total_incidents">
+        <div class="kpi-icon bg-purple">
+            <i class="bi bi-shield-exclamation"></i>
+        </div>
+        <div class="kpi-body">
+            <div class="kpi-value" id="kpi-total_incidents">{{ total_incidents }}</div>
+            <div class="kpi-label">Incidents</div>
+            <div class="kpi-sub"><i class="bi bi-activity me-1"></i>Tous statuts</div>
+        </div>
+        <div class="kpi-trend"></div>
+    </div>
+
+    <div class="kpi-card kpi-danger" data-kpi="critical_incidents">
+        <div class="kpi-icon bg-red">
+            <i class="bi bi-exclamation-octagon-fill"></i>
+        </div>
+        <div class="kpi-body">
+            <div class="kpi-value" id="kpi-critical_incidents">{{ critical_incidents }}</div>
+            <div class="kpi-label">Critiques</div>
+            <div class="kpi-sub"><i class="bi bi-fire me-1"></i>Priorité maximale</div>
+        </div>
+        <div class="kpi-trend"></div>
+    </div>
+
+    <div class="kpi-card kpi-warning" data-kpi="open_incidents">
+        <div class="kpi-icon bg-orange">
+            <i class="bi bi-folder2-open"></i>
+        </div>
+        <div class="kpi-body">
+            <div class="kpi-value" id="kpi-open_incidents">{{ open_count }}</div>
+            <div class="kpi-label">Incidents Ouverts</div>
+            <div class="kpi-sub"><i class="bi bi-clock-history me-1"></i>En attente</div>
+        </div>
+        <div class="kpi-trend"></div>
+    </div>
+
+    <div class="kpi-card kpi-success" data-kpi="total_aps">
+        <div class="kpi-icon bg-green">
+            <i class="bi bi-wifi"></i>
+        </div>
+        <div class="kpi-body">
+            <div class="kpi-value" id="kpi-total_aps">{{ total_aps }}</div>
+            <div class="kpi-label">APs Autorisés</div>
+            <div class="kpi-sub"><i class="bi bi-check-circle me-1"></i>Whitelist active</div>
+        </div>
+        <div class="kpi-trend"></div>
+    </div>
+
+    <div class="kpi-card" data-kpi="total_mitigations">
+        <div class="kpi-icon bg-cyan">
+            <i class="bi bi-tools"></i>
+        </div>
+        <div class="kpi-body">
+            <div class="kpi-value" id="kpi-total_mitigations">{{ total_mitigations }}</div>
+            <div class="kpi-label">Mitigations</div>
+            <div class="kpi-sub">
+                <i class="bi bi-check2-circle me-1 text-success"></i>
+                <span id="kpi-successful_mitigations">{{ successful_mitigations }}</span> SUCCESS
+            </div>
+        </div>
+        <div class="kpi-trend"></div>
+    </div>
+
+</div>
+
+<!-- ══ Charts Row 1 ══ -->
+<div class="charts-row">
+    <div class="chart-card chart-wide">
+        <div class="chart-header">
+            <div class="chart-title">
+                <i class="bi bi-graph-up me-2"></i>Alertes par heure (24h)
+            </div>
+            <div class="chart-legend-info">
+                <span class="dot-cyan"></span> Volume horaire
+            </div>
+        </div>
+        <div class="chart-body">
+            <canvas id="chartAlertsHour"></canvas>
+        </div>
+    </div>
+
+    <div class="chart-card">
+        <div class="chart-header">
+            <div class="chart-title"><i class="bi bi-pie-chart-fill me-2"></i>Types de menaces</div>
+        </div>
+        <div class="chart-body chart-body-sm">
+            <canvas id="chartThreatDist"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- ══ Charts Row 2 ══ -->
+<div class="charts-row">
+    <div class="chart-card">
+        <div class="chart-header">
+            <div class="chart-title"><i class="bi bi-pie-chart me-2"></i>Sévérités</div>
+        </div>
+        <div class="chart-body chart-body-sm">
+            <canvas id="chartSevDist"></canvas>
+        </div>
+    </div>
+
+    <div class="chart-card chart-wide">
+        <div class="chart-header">
+            <div class="chart-title"><i class="bi bi-bar-chart-fill me-2"></i>Top incidents par type</div>
+        </div>
+        <div class="chart-body">
+            <canvas id="chartTopIncidents"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- ══ Tables Row ══ -->
+<div class="tables-row">
+
+    <!-- Recent Alerts -->
+    <div class="table-card">
+        <div class="table-card-header">
+            <span><i class="bi bi-bell-fill me-2"></i>Alertes récentes</span>
+            <a href="{{ url_for('alerts') }}" class="btn-link-sm">Voir tout <i class="bi bi-arrow-right"></i></a>
+        </div>
+        <div class="table-responsive">
+            <table class="table wips-table">
+                <thead>
+                    <tr>
+                        <th>Heure</th>
+                        <th>Alerte</th>
+                        <th>Sévérité</th>
+                        <th>Source MAC</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for a in recent_alerts %}
+                <tr>
+                    <td class="td-mono">{{ fmt_ts(a.timestamp)[11:] }}</td>
+                    <td>
+                        <span class="threat-badge threat-{{ a.threat_type }}">{{ a.threat_type }}</span>
+                    </td>
+                    <td><span class="sev-badge sev-{{ a.severity }}">{{ a.severity }}</span></td>
+                    <td class="td-mono td-mac">{{ a.source_mac }}</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Recent Incidents -->
+    <div class="table-card">
+        <div class="table-card-header">
+            <span><i class="bi bi-shield-exclamation me-2"></i>Incidents récents</span>
+            <a href="{{ url_for('incidents') }}" class="btn-link-sm">Voir tout <i class="bi bi-arrow-right"></i></a>
+        </div>
+        <div class="table-responsive">
+            <table class="table wips-table">
+                <thead>
+                    <tr>
+                        <th>Type</th>
+                        <th>Sévérité</th>
+                        <th>Occurrences</th>
+                        <th>Statut</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for i in recent_incidents %}
+                <tr>
+                    <td>
+                        <span class="threat-badge threat-{{ i.threat_type }}">{{ i.threat_type }}</span>
+                    </td>
+                    <td><span class="sev-badge sev-{{ i.severity }}">{{ i.severity }}</span></td>
+                    <td class="text-center fw-bold">{{ i.occurrences }}</td>
+                    <td><span class="status-badge status-{{ i.status }}">{{ i.status }}</span></td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ── Chart data from Jinja ──
+const alertsPerHour = {{ alerts_per_hour | tojson }};
+const threatDist    = {{ threat_dist | tojson }};
+const severityDist  = {{ severity_dist | tojson }};
+const topIncidents  = {{ top_incidents | tojson }};
+
+initDashboardCharts(alertsPerHour, threatDist, severityDist, topIncidents);
+startAutoRefresh();
+</script>
+{% endblock %}

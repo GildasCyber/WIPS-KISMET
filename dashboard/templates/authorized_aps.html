@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+{% block title %}APs Autorisés{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item active">APs Autorisés</li>
+{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="bi bi-wifi me-2"></i>APs Autorisés</h1>
+        <p class="page-subtitle">Whitelist des points d'accès légitimes — {{ aps|length }} AP(s)</p>
+    </div>
+    <div class="page-header-actions">
+        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalAddAP">
+            <i class="bi bi-plus-circle me-1"></i>Ajouter AP
+        </button>
+    </div>
+</div>
+
+<!-- Search -->
+<div class="filter-bar">
+    <form method="get" class="filter-form" id="filterForm">
+        <div class="filter-search">
+            <i class="bi bi-search"></i>
+            <input type="text" name="search" id="searchInput" class="form-control filter-input"
+                   placeholder="SSID, BSSID, Emplacement..." value="{{ search }}" autocomplete="off">
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">
+            <i class="bi bi-search me-1"></i>Rechercher
+        </button>
+        {% if search %}
+        <a href="{{ url_for('authorized_aps') }}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-x-circle me-1"></i>Reset
+        </a>
+        {% endif %}
+    </form>
+</div>
+
+<!-- APs Table -->
+<div class="data-card">
+    <div class="table-responsive">
+        <table class="table wips-table wips-table-hover">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th><i class="bi bi-broadcast me-1"></i>SSID</th>
+                    <th><i class="bi bi-hdd-network me-1"></i>BSSID</th>
+                    <th><i class="bi bi-geo-alt me-1"></i>Emplacement</th>
+                    <th class="text-center">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for ap in aps %}
+            <tr>
+                <td class="td-mono text-muted">{{ ap.id }}</td>
+                <td>
+                    <div class="ap-ssid">
+                        <span class="ap-icon"><i class="bi bi-wifi"></i></span>
+                        <span class="fw-semibold">{{ ap.ssid }}</span>
+                    </div>
+                </td>
+                <td class="td-mono td-mac">{{ ap.bssid }}</td>
+                <td>
+                    <i class="bi bi-geo-alt-fill me-1 text-muted"></i>{{ ap.location or '—' }}
+                </td>
+                <td class="text-center">
+                    <button class="btn-action btn-edit"
+                            data-bs-toggle="modal"
+                            data-bs-target="#modalEditAP"
+                            data-ap-id="{{ ap.id }}"
+                            data-ap-ssid="{{ ap.ssid }}"
+                            data-ap-bssid="{{ ap.bssid }}"
+                            data-ap-location="{{ ap.location }}">
+                        <i class="bi bi-pencil-fill"></i>
+                    </button>
+                    <button class="btn-action btn-delete"
+                            data-bs-toggle="modal"
+                            data-bs-target="#modalDeleteAP"
+                            data-ap-id="{{ ap.id }}"
+                            data-ap-ssid="{{ ap.ssid }}">
+                        <i class="bi bi-trash3-fill"></i>
+                    </button>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="5" class="text-center py-5 text-muted">
+                    <i class="bi bi-wifi-off fs-2 d-block mb-2"></i>
+                    Aucun AP autorisé. Ajoutez-en un.
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ══ Modal ADD ══ -->
+<div class="modal fade" id="modalAddAP" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content modal-dark">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-plus-circle me-2"></i>Ajouter un AP</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{{ url_for('add_ap') }}" method="post">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">SSID <span class="text-danger">*</span></label>
+                        <input type="text" name="ssid" class="form-control form-control-dark" placeholder="Ex: CorpWLAN-5G" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">BSSID <span class="text-danger">*</span></label>
+                        <input type="text" name="bssid" class="form-control form-control-dark"
+                               placeholder="Ex: AA:BB:CC:DD:EE:FF" pattern="^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$" required>
+                        <div class="form-text text-muted">Format: XX:XX:XX:XX:XX:XX</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Emplacement</label>
+                        <input type="text" name="location" class="form-control form-control-dark" placeholder="Ex: Bâtiment A - RDC">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-circle me-1"></i>Ajouter
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ══ Modal EDIT ══ -->
+<div class="modal fade" id="modalEditAP" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content modal-dark">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-pencil-fill me-2"></i>Modifier AP</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="editForm" action="" method="post">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">SSID <span class="text-danger">*</span></label>
+                        <input type="text" name="ssid" id="editSSID" class="form-control form-control-dark" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">BSSID <span class="text-danger">*</span></label>
+                        <input type="text" name="bssid" id="editBSSID" class="form-control form-control-dark"
+                               pattern="^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Emplacement</label>
+                        <input type="text" name="location" id="editLocation" class="form-control form-control-dark">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
+                    <button type="submit" class="btn btn-warning">
+                        <i class="bi bi-check-circle me-1"></i>Mettre à jour
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ══ Modal DELETE ══ -->
+<div class="modal fade" id="modalDeleteAP" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content modal-dark">
+            <div class="modal-header border-danger">
+                <h5 class="modal-title text-danger"><i class="bi bi-trash3-fill me-2"></i>Supprimer</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Supprimer l'AP <strong id="deleteAPName"></strong> ?</p>
+                <p class="text-muted small">Cette action est irréversible.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
+                <form id="deleteForm" action="" method="post" style="display:inline">
+                    <button type="submit" class="btn btn-danger">
+                        <i class="bi bi-trash3-fill me-1"></i>Supprimer
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Populate Edit modal
+document.getElementById('modalEditAP').addEventListener('show.bs.modal', function(e) {
+    const btn = e.relatedTarget;
+    document.getElementById('editSSID').value     = btn.dataset.apSsid;
+    document.getElementById('editBSSID').value    = btn.dataset.apBssid;
+    document.getElementById('editLocation').value = btn.dataset.apLocation || '';
+    document.getElementById('editForm').action    = '/authorized_aps/edit/' + btn.dataset.apId;
+});
+
+// Populate Delete modal
+document.getElementById('modalDeleteAP').addEventListener('show.bs.modal', function(e) {
+    const btn = e.relatedTarget;
+    document.getElementById('deleteAPName').textContent = btn.dataset.apSsid + ' (#' + btn.dataset.apId + ')';
+    document.getElementById('deleteForm').action = '/authorized_aps/delete/' + btn.dataset.apId;
+});
+
+// Search debounce
+const searchInput = document.getElementById('searchInput');
+let debounceTimer;
+searchInput.addEventListener('input', () => {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => document.getElementById('filterForm').submit(), 400);
+});
+</script>
+{% endblock %}

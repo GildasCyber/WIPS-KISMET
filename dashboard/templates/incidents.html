@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}Incidents{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item active">Incidents</li>
+{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="bi bi-shield-exclamation me-2"></i>Incidents</h1>
+        <p class="page-subtitle">{{ total }} incident(s) trouvé(s)</p>
+    </div>
+</div>
+
+<!-- Filters -->
+<div class="filter-bar">
+    <form method="get" class="filter-form" id="filterForm">
+        <div class="filter-search">
+            <i class="bi bi-search"></i>
+            <input type="text" name="search" id="searchInput" class="form-control filter-input"
+                   placeholder="Rechercher type, MAC..." value="{{ search }}" autocomplete="off">
+        </div>
+        <select name="severity" class="form-select filter-select" onchange="this.form.submit()">
+            <option value="">Toutes sévérités</option>
+            {% for s in ['CRITICAL','HIGH','MEDIUM','LOW'] %}
+            <option value="{{ s }}" {% if sev_filter==s %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+        </select>
+        <select name="status" class="form-select filter-select" onchange="this.form.submit()">
+            <option value="">Tous statuts</option>
+            {% for st in ['OPEN','INVESTIGATING','CLOSED'] %}
+            <option value="{{ st }}" {% if status_filter==st %}selected{% endif %}>{{ st }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-primary btn-sm">
+            <i class="bi bi-funnel-fill me-1"></i>Filtrer
+        </button>
+        {% if search or sev_filter or status_filter %}
+        <a href="{{ url_for('incidents') }}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-x-circle me-1"></i>Reset
+        </a>
+        {% endif %}
+    </form>
+</div>
+
+<!-- Table -->
+<div class="data-card">
+    <div class="table-responsive">
+        <table class="table wips-table wips-table-hover">
+            <thead>
+                <tr>
+                    {% macro sort_header(col, label) %}
+                    <th>
+                        <a href="?search={{ search }}&severity={{ sev_filter }}&status={{ status_filter }}&sort={{ col }}&dir={{ 'asc' if sort_col==col and sort_dir=='desc' else 'desc' }}&page=1"
+                           class="sort-link {% if sort_col==col %}sort-active{% endif %}">
+                            {{ label }}
+                            {% if sort_col==col %}
+                            <i class="bi bi-caret-{{ 'up' if sort_dir=='asc' else 'down' }}-fill"></i>
+                            {% else %}
+                            <i class="bi bi-chevron-expand text-muted"></i>
+                            {% endif %}
+                        </a>
+                    </th>
+                    {% endmacro %}
+                    {{ sort_header('id','#ID') }}
+                    {{ sort_header('threat_type','Threat Type') }}
+                    {{ sort_header('severity','Sévérité') }}
+                    {{ sort_header('source_mac','Source MAC') }}
+                    {{ sort_header('occurrences','Occurrences') }}
+                    {{ sort_header('first_seen','First Seen') }}
+                    {{ sort_header('last_seen','Last Seen') }}
+                    {{ sort_header('status','Statut') }}
+                    <th>Détail</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for inc in incidents %}
+            <tr class="row-sev-{{ inc.severity }}">
+                <td class="td-mono text-muted">#{{ inc.id }}</td>
+                <td>
+                    <span class="threat-badge threat-{{ inc.threat_type }}">
+                        <i class="bi bi-shield-fill me-1"></i>{{ inc.threat_type }}
+                    </span>
+                </td>
+                <td><span class="sev-badge sev-{{ inc.severity }}">{{ inc.severity }}</span></td>
+                <td class="td-mono td-mac">{{ inc.source_mac }}</td>
+                <td class="text-center">
+                    <span class="occ-badge">{{ inc.occurrences }}</span>
+                </td>
+                <td class="td-mono td-ts">{{ fmt_ts(inc.first_seen) }}</td>
+                <td class="td-mono td-ts">{{ fmt_ts(inc.last_seen) }}</td>
+                <td><span class="status-badge status-{{ inc.status }}">{{ inc.status }}</span></td>
+                <td>
+                    <a href="{{ url_for('incident_detail', incident_id=inc.id) }}" class="btn-detail">
+                        <i class="bi bi-eye-fill"></i>
+                    </a>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="9" class="text-center py-5 text-muted">
+                    <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+                    Aucun incident trouvé.
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if total_pages > 1 %}
+    <div class="pagination-bar">
+        <span class="pagination-info">Page {{ page }} / {{ total_pages }} — {{ total }} résultats</span>
+        <div class="pagination-controls">
+            {% if page > 1 %}
+            <a href="?search={{ search }}&severity={{ sev_filter }}&status={{ status_filter }}&sort={{ sort_col }}&dir={{ sort_dir }}&page={{ page-1 }}" class="page-btn">
+                <i class="bi bi-chevron-left"></i>
+            </a>
+            {% endif %}
+            {% for p in range([1, page-2]|max, [total_pages+1, page+3]|min) %}
+            <a href="?search={{ search }}&severity={{ sev_filter }}&status={{ status_filter }}&sort={{ sort_col }}&dir={{ sort_dir }}&page={{ p }}"
+               class="page-btn {% if p==page %}page-btn-active{% endif %}">{{ p }}</a>
+            {% endfor %}
+            {% if page < total_pages %}
+            <a href="?search={{ search }}&severity={{ sev_filter }}&status={{ status_filter }}&sort={{ sort_col }}&dir={{ sort_dir }}&page={{ page+1 }}" class="page-btn">
+                <i class="bi bi-chevron-right"></i>
+            </a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Instant search with debounce
+const searchInput = document.getElementById('searchInput');
+let debounceTimer;
+searchInput.addEventListener('input', () => {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => {
+        document.getElementById('filterForm').submit();
+    }, 400);
+});
+</script>
+{% endblock %}

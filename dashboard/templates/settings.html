@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}Paramètres{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item active">Paramètres</li>
+{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="bi bi-gear-fill me-2"></i>Paramètres système</h1>
+        <p class="page-subtitle">Configuration & informations de la plateforme</p>
+    </div>
+</div>
+
+<div class="settings-grid">
+
+    <!-- Platform info -->
+    <div class="settings-card">
+        <div class="settings-card-header">
+            <i class="bi bi-info-circle-fill me-2 text-primary"></i>Informations plateforme
+        </div>
+        <div class="settings-card-body">
+            <div class="settings-row">
+                <span class="settings-key"><i class="bi bi-tag me-2"></i>Version Dashboard</span>
+                <span class="settings-val badge-version">v{{ dashboard_version }}</span>
+            </div>
+            <div class="settings-row">
+                <span class="settings-key"><i class="bi bi-braces me-2"></i>Version Flask</span>
+                <span class="settings-val td-mono">{{ flask_version }}</span>
+            </div>
+            <div class="settings-row">
+                <span class="settings-key"><i class="bi bi-cpu me-2"></i>Python</span>
+                <span class="settings-val td-mono" id="pyver">—</span>
+            </div>
+            <div class="settings-row">
+                <span class="settings-key"><i class="bi bi-calendar3 me-2"></i>Date système</span>
+                <span class="settings-val td-mono" id="sysdate">—</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Database -->
+    <div class="settings-card">
+        <div class="settings-card-header">
+            <i class="bi bi-database-fill me-2 text-success"></i>Base de données SQLite
+        </div>
+        <div class="settings-card-body">
+            <div class="settings-row">
+                <span class="settings-key"><i class="bi bi-folder2 me-2"></i>Chemin</span>
+                <span class="settings-val td-mono small text-break">{{ db_path }}</span>
+            </div>
+            <div class="settings-row">
+                <span class="settings-key"><i class="bi bi-hdd me-2"></i>Taille</span>
+                <span class="settings-val td-mono">
+                    {% if db_size < 1024 %}{{ db_size }} B
+                    {% elif db_size < 1048576 %}{{ "%.1f"|format(db_size/1024) }} KB
+                    {% else %}{{ "%.2f"|format(db_size/1048576) }} MB{% endif %}
+                </span>
+            </div>
+            <div class="settings-row">
+                <span class="settings-key"><i class="bi bi-circle-fill text-success me-2"></i>Statut</span>
+                <span class="settings-val">
+                    <span class="badge bg-success">Connectée</span>
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Record counts -->
+    <div class="settings-card">
+        <div class="settings-card-header">
+            <i class="bi bi-table me-2 text-warning"></i>Enregistrements
+        </div>
+        <div class="settings-card-body">
+            {% set table_icons = {
+                'alerts': 'bell-fill',
+                'incidents': 'shield-exclamation',
+                'mitigation_actions': 'tools',
+                'authorized_aps': 'wifi'
+            } %}
+            {% for table, count in counts.items() %}
+            <div class="settings-row">
+                <span class="settings-key">
+                    <i class="bi bi-{{ table_icons.get(table,'table') }} me-2"></i>
+                    {{ table }}
+                </span>
+                <span class="settings-val">
+                    <span class="occ-badge">{{ count }}</span>
+                </span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- API endpoints -->
+    <div class="settings-card settings-card-full">
+        <div class="settings-card-header">
+            <i class="bi bi-braces-asterisk me-2 text-cyan"></i>API REST Endpoints
+        </div>
+        <div class="settings-card-body">
+            {% set endpoints = [
+                ('/api/stats', 'GET', 'Statistiques globales & KPIs'),
+                ('/api/incidents', 'GET', 'Liste des incidents (param: limit, status)'),
+                ('/api/alerts', 'GET', 'Liste des alertes brutes (param: limit)'),
+                ('/api/mitigations', 'GET', 'Actions de mitigation (param: limit)'),
+                ('/api/authorized_aps', 'GET', 'Points d\'accès autorisés'),
+            ] %}
+            <div class="api-table">
+            {% for path, method, desc in endpoints %}
+            <div class="api-row">
+                <span class="api-method">{{ method }}</span>
+                <span class="api-path td-mono">
+                    <a href="{{ path }}" target="_blank" class="api-link">{{ path }}</a>
+                </span>
+                <span class="api-desc text-muted">{{ desc }}</span>
+            </div>
+            {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Architecture -->
+    <div class="settings-card settings-card-full">
+        <div class="settings-card-header">
+            <i class="bi bi-diagram-3-fill me-2 text-purple"></i>Architecture WIDS/WIPS
+        </div>
+        <div class="settings-card-body">
+            <div class="arch-flow">
+                {% set arch = [
+                    ('bi-broadcast', 'Kismet', 'Capture 802.11'),
+                    ('bi-arrow-down-circle', '', ''),
+                    ('bi-collection', 'Collector', 'EventBus WebSocket'),
+                    ('bi-arrow-down-circle', '', ''),
+                    ('bi-map', 'Alert Mapper', 'Classification initiale'),
+                    ('bi-arrow-down-circle', '', ''),
+                    ('bi-cpu', 'Threat Classifier', 'ML + règles'),
+                    ('bi-arrow-down-circle', '', ''),
+                    ('bi-database', 'SQLite', 'Persistance'),
+                    ('bi-arrow-down-circle', '', ''),
+                    ('bi-diagram-2', 'Correlation Engine', 'Agrégation'),
+                    ('bi-arrow-down-circle', '', ''),
+                    ('bi-shield-check', 'Mitigation Engine', 'Réponse automatisée'),
+                ] %}
+                {% for icon, name, sub in arch %}
+                {% if name %}
+                <div class="arch-node">
+                    <i class="bi bi-{{ icon }}"></i>
+                    <div class="arch-node-name">{{ name }}</div>
+                    {% if sub %}<div class="arch-node-sub">{{ sub }}</div>{% endif %}
+                </div>
+                {% else %}
+                <div class="arch-arrow"><i class="bi bi-chevron-down"></i></div>
+                {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('sysdate').textContent = new Date().toLocaleString('fr-FR');
+fetch('/api/stats').then(r => r.json()).then(d => {
+    // Python version not available from API, just confirm
+}).catch(() => {});
+document.getElementById('pyver').textContent = '3.x (CPython)';
+</script>
+{% endblock %}

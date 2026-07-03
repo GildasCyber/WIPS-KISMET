@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block title %}Incident #{{ incident.id }}{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item"><a href="{{ url_for('incidents') }}">Incidents</a></li>
+<li class="breadcrumb-item active">Incident #{{ incident.id }}</li>
+{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">
+            <i class="bi bi-shield-exclamation me-2"></i>Incident #{{ incident.id }}
+        </h1>
+        <p class="page-subtitle">Analyse détaillée — corrélation alertes & actions</p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{{ url_for('incidents') }}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left me-1"></i>Retour
+        </a>
+    </div>
+</div>
+
+<!-- ══ Incident Summary ══ -->
+<div class="detail-grid">
+
+    <div class="detail-card">
+        <div class="detail-card-header">
+            <i class="bi bi-info-circle-fill me-2"></i>Informations générales
+        </div>
+        <div class="detail-card-body">
+            <div class="detail-row">
+                <span class="detail-label">Type de menace</span>
+                <span class="threat-badge threat-{{ incident.threat_type }}">
+                    <i class="bi bi-shield-fill me-1"></i>{{ incident.threat_type }}
+                </span>
+            </div>
+            <div class="detail-row">
+                <span class="detail-label">Sévérité</span>
+                <span class="sev-badge sev-{{ incident.severity }} sev-lg">{{ incident.severity }}</span>
+            </div>
+            <div class="detail-row">
+                <span class="detail-label">Statut</span>
+                <span class="status-badge status-{{ incident.status }}">{{ incident.status }}</span>
+            </div>
+            <div class="detail-row">
+                <span class="detail-label">Source MAC</span>
+                <span class="td-mono fw-bold">{{ incident.source_mac }}</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="detail-card">
+        <div class="detail-card-header">
+            <i class="bi bi-clock-history me-2"></i>Chronologie
+        </div>
+        <div class="detail-card-body">
+            <div class="detail-row">
+                <span class="detail-label">Première détection</span>
+                <span class="td-mono">{{ fmt_ts(incident.first_seen) }}</span>
+            </div>
+            <div class="detail-row">
+                <span class="detail-label">Dernière détection</span>
+                <span class="td-mono">{{ fmt_ts(incident.last_seen) }}</span>
+            </div>
+            <div class="detail-row">
+                <span class="detail-label">Occurrences totales</span>
+                <span class="occ-badge occ-lg">{{ incident.occurrences }}</span>
+            </div>
+            <div class="detail-row">
+                <span class="detail-label">Durée</span>
+                <span class="td-mono text-warning">
+                    {% set duration = incident.last_seen - incident.first_seen %}
+                    {% if duration < 60 %}{{ "%.0f"|format(duration) }}s
+                    {% elif duration < 3600 %}{{ "%.0f"|format(duration/60) }}min
+                    {% else %}{{ "%.1f"|format(duration/3600) }}h{% endif %}
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Severity gauge -->
+    <div class="detail-card detail-card-gauge">
+        <div class="detail-card-header">
+            <i class="bi bi-speedometer me-2"></i>Niveau de risque
+        </div>
+        <div class="detail-card-body gauge-body">
+            <div class="risk-gauge risk-{{ incident.severity }}">
+                <div class="risk-inner">
+                    <div class="risk-label-sev">{{ incident.severity }}</div>
+                    <div class="risk-label-occ">{{ incident.occurrences }} hits</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- ══ Related Alerts ══ -->
+<div class="section-header">
+    <i class="bi bi-bell-fill me-2"></i>
+    Alertes associées
+    <span class="section-count">{{ related_alerts|length }}</span>
+</div>
+
+<div class="data-card">
+    <div class="table-responsive">
+        <table class="table wips-table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Timestamp</th>
+                    <th>Alerte</th>
+                    <th>Sévérité</th>
+                    <th>Description</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for a in related_alerts %}
+            <tr>
+                <td class="td-mono text-muted">{{ a.id }}</td>
+                <td class="td-mono td-ts">{{ fmt_ts(a.timestamp) }}</td>
+                <td class="fw-semibold">{{ a.alert_name }}</td>
+                <td><span class="sev-badge sev-{{ a.severity }}">{{ a.severity }}</span></td>
+                <td class="text-muted small">{{ a.description }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="5" class="text-center py-4 text-muted">
+                    <i class="bi bi-inbox me-2"></i>Aucune alerte associée.
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ══ Related Mitigations ══ -->
+<div class="section-header">
+    <i class="bi bi-tools me-2"></i>
+    Actions de mitigation
+    <span class="section-count">{{ related_mitigations|length }}</span>
+</div>
+
+<div class="data-card mb-4">
+    <div class="table-responsive">
+        <table class="table wips-table">
+            <thead>
+                <tr>
+                    <th>Timestamp</th>
+                    <th>Action</th>
+                    <th>Sévérité</th>
+                    <th>Statut</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for m in related_mitigations %}
+            <tr>
+                <td class="td-mono td-ts">{{ fmt_ts(m.timestamp) }}</td>
+                <td class="fw-semibold">
+                    <i class="bi bi-gear-fill me-1 text-primary"></i>{{ m.action }}
+                </td>
+                <td><span class="sev-badge sev-{{ m.severity }}">{{ m.severity }}</span></td>
+                <td><span class="mit-badge mit-{{ m.status }}">{{ m.status }}</span></td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="4" class="text-center py-4 text-muted">
+                    <i class="bi bi-inbox me-2"></i>Aucune action de mitigation.
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% endblock %}

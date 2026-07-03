@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Alertes{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item active">Alertes</li>
+{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="bi bi-bell-fill me-2"></i>Alertes brutes</h1>
+        <p class="page-subtitle">{{ total }} alerte(s) — flux temps réel WIDS</p>
+    </div>
+</div>
+
+<!-- Filters -->
+<div class="filter-bar">
+    <form method="get" class="filter-form" id="filterForm">
+        <div class="filter-search">
+            <i class="bi bi-search"></i>
+            <input type="text" name="search" id="searchInput" class="form-control filter-input"
+                   placeholder="Nom alerte, MAC, description..." value="{{ search }}" autocomplete="off">
+        </div>
+        <select name="severity" class="form-select filter-select" onchange="this.form.submit()">
+            <option value="">Toutes sévérités</option>
+            {% for s in ['CRITICAL','HIGH','MEDIUM','LOW'] %}
+            <option value="{{ s }}" {% if sev_filter==s %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+        </select>
+        <select name="threat_type" class="form-select filter-select" onchange="this.form.submit()">
+            <option value="">Tous types</option>
+            {% for t in threat_types %}
+            <option value="{{ t }}" {% if threat_filter==t %}selected{% endif %}>{{ t }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-primary btn-sm">
+            <i class="bi bi-funnel-fill me-1"></i>Filtrer
+        </button>
+        {% if search or sev_filter or threat_filter %}
+        <a href="{{ url_for('alerts') }}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-x-circle me-1"></i>Reset
+        </a>
+        {% endif %}
+    </form>
+</div>
+
+<!-- Table -->
+<div class="data-card">
+    <div class="table-responsive">
+        <table class="table wips-table wips-table-hover">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Timestamp</th>
+                    <th>Alert Name</th>
+                    <th>Threat Type</th>
+                    <th>Sévérité</th>
+                    <th>Source MAC</th>
+                    <th>Description</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for a in alerts %}
+            <tr class="row-sev-{{ a.severity }}">
+                <td class="td-mono text-muted">{{ a.id }}</td>
+                <td class="td-mono td-ts">{{ fmt_ts(a.timestamp) }}</td>
+                <td class="fw-semibold">{{ a.alert_name }}</td>
+                <td>
+                    <span class="threat-badge threat-{{ a.threat_type }}">{{ a.threat_type }}</span>
+                </td>
+                <td><span class="sev-badge sev-{{ a.severity }}">{{ a.severity }}</span></td>
+                <td class="td-mono td-mac">{{ a.source_mac }}</td>
+                <td class="text-muted small desc-truncate" title="{{ a.description }}">
+                    {{ a.description }}
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="7" class="text-center py-5 text-muted">
+                    <i class="bi bi-inbox fs-2 d-block mb-2"></i>Aucune alerte.
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if total_pages > 1 %}
+    <div class="pagination-bar">
+        <span class="pagination-info">Page {{ page }} / {{ total_pages }} — {{ total }} alertes</span>
+        <div class="pagination-controls">
+            {% if page > 1 %}
+            <a href="?search={{ search }}&severity={{ sev_filter }}&threat_type={{ threat_filter }}&page={{ page-1 }}" class="page-btn">
+                <i class="bi bi-chevron-left"></i>
+            </a>
+            {% endif %}
+            {% for p in range([1, page-2]|max, [total_pages+1, page+3]|min) %}
+            <a href="?search={{ search }}&severity={{ sev_filter }}&threat_type={{ threat_filter }}&page={{ p }}"
+               class="page-btn {% if p==page %}page-btn-active{% endif %}">{{ p }}</a>
+            {% endfor %}
+            {% if page < total_pages %}
+            <a href="?search={{ search }}&severity={{ sev_filter }}&threat_type={{ threat_filter }}&page={{ page+1 }}" class="page-btn">
+                <i class="bi bi-chevron-right"></i>
+            </a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+const searchInput = document.getElementById('searchInput');
+let debounceTimer;
+searchInput.addEventListener('input', () => {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => document.getElementById('filterForm').submit(), 400);
+});
+</script>
+{% endblock %}

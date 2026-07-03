@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}Mitigations{% endblock %}
+
+{% block breadcrumb %}
+<li class="breadcrumb-item active">Mitigations</li>
+{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="bi bi-tools me-2"></i>Actions de Mitigation</h1>
+        <p class="page-subtitle">{{ total }} action(s) — moteur de réponse automatisé</p>
+    </div>
+</div>
+
+<!-- Stats mini -->
+<div class="mit-stats-row">
+    <div class="mit-stat-card">
+        <i class="bi bi-play-circle-fill text-primary"></i>
+        <div>
+            <div class="mit-stat-val">{{ stats.get('SIMULATED', 0) }}</div>
+            <div class="mit-stat-label">SIMULATED</div>
+        </div>
+    </div>
+    <div class="mit-stat-card">
+        <i class="bi bi-check-circle-fill text-success"></i>
+        <div>
+            <div class="mit-stat-val text-success">{{ stats.get('SUCCESS', 0) }}</div>
+            <div class="mit-stat-label">SUCCESS</div>
+        </div>
+    </div>
+    <div class="mit-stat-card">
+        <i class="bi bi-x-circle-fill text-danger"></i>
+        <div>
+            <div class="mit-stat-val text-danger">{{ stats.get('FAILED', 0) }}</div>
+            <div class="mit-stat-label">FAILED</div>
+        </div>
+    </div>
+    <div class="mit-stat-card">
+        {% set total_all = stats.get('SUCCESS',0) + stats.get('FAILED',0) %}
+        {% set success_rate = ((stats.get('SUCCESS',0) / total_all * 100)|round(1)) if total_all > 0 else 0 %}
+        <i class="bi bi-percent text-warning"></i>
+        <div>
+            <div class="mit-stat-val text-warning">{{ success_rate }}%</div>
+            <div class="mit-stat-label">Taux succès</div>
+        </div>
+    </div>
+</div>
+
+<!-- Filters -->
+<div class="filter-bar">
+    <form method="get" class="filter-form" id="filterForm">
+        <div class="filter-search">
+            <i class="bi bi-search"></i>
+            <input type="text" name="search" id="searchInput" class="form-control filter-input"
+                   placeholder="Threat, MAC, Action..." value="{{ search }}" autocomplete="off">
+        </div>
+        <select name="status" class="form-select filter-select" onchange="this.form.submit()">
+            <option value="">Tous statuts</option>
+            {% for st in ['SIMULATED','SUCCESS','FAILED'] %}
+            <option value="{{ st }}" {% if status_filter==st %}selected{% endif %}>{{ st }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-primary btn-sm">
+            <i class="bi bi-funnel-fill me-1"></i>Filtrer
+        </button>
+        {% if search or status_filter %}
+        <a href="{{ url_for('mitigations') }}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-x-circle me-1"></i>Reset
+        </a>
+        {% endif %}
+    </form>
+</div>
+
+<!-- Table -->
+<div class="data-card">
+    <div class="table-responsive">
+        <table class="table wips-table wips-table-hover">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Timestamp</th>
+                    <th>Threat Type</th>
+                    <th>Sévérité</th>
+                    <th>Source MAC</th>
+                    <th>Action</th>
+                    <th>Statut</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for m in mitigations %}
+            <tr>
+                <td class="td-mono text-muted">{{ m.id }}</td>
+                <td class="td-mono td-ts">{{ fmt_ts(m.timestamp) }}</td>
+                <td>
+                    <span class="threat-badge threat-{{ m.threat_type }}">{{ m.threat_type }}</span>
+                </td>
+                <td><span class="sev-badge sev-{{ m.severity }}">{{ m.severity }}</span></td>
+                <td class="td-mono td-mac">{{ m.source_mac }}</td>
+                <td>
+                    <span class="action-badge">
+                        <i class="bi bi-gear-fill me-1"></i>{{ m.action }}
+                    </span>
+                </td>
+                <td><span class="mit-badge mit-{{ m.status }}">{{ m.status }}</span></td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="7" class="text-center py-5 text-muted">
+                    <i class="bi bi-inbox fs-2 d-block mb-2"></i>Aucune action trouvée.
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if total_pages > 1 %}
+    <div class="pagination-bar">
+        <span class="pagination-info">Page {{ page }} / {{ total_pages }} — {{ total }} actions</span>
+        <div class="pagination-controls">
+            {% if page > 1 %}
+            <a href="?search={{ search }}&status={{ status_filter }}&page={{ page-1 }}" class="page-btn">
+                <i class="bi bi-chevron-left"></i>
+            </a>
+            {% endif %}
+            {% for p in range([1, page-2]|max, [total_pages+1, page+3]|min) %}
+            <a href="?search={{ search }}&status={{ status_filter }}&page={{ p }}"
+               class="page-btn {% if p==page %}page-btn-active{% endif %}">{{ p }}</a>
+            {% endfor %}
+            {% if page < total_pages %}
+            <a href="?search={{ search }}&status={{ status_filter }}&page={{ page+1 }}" class="page-btn">
+                <i class="bi bi-chevron-right"></i>
+            </a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+const searchInput = document.getElementById('searchInput');
+let debounceTimer;
+searchInput.addEventListener('input', () => {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => document.getElementById('filterForm').submit(), 400);
+});
+</script>
+{% endblock %}

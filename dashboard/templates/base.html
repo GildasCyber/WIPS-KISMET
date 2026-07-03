@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}WIPS Dashboard{% endblock %} — SOC Platform</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
+</head>
+<body>
+
+<!-- ══════════════════════════════════════
+     SIDEBAR
+══════════════════════════════════════ -->
+<nav id="sidebar">
+    <div class="sidebar-header">
+        <div class="brand-logo">
+            <i class="bi bi-shield-shaded"></i>
+        </div>
+        <div class="brand-text">
+            <span class="brand-name">WIPS</span>
+            <span class="brand-sub">Security Platform</span>
+        </div>
+    </div>
+
+    <!-- Live status indicator -->
+    <div class="sidebar-status">
+        <span class="status-dot pulse-green"></span>
+        <span class="status-label">Engine Live</span>
+        <span class="status-time" id="liveTime"></span>
+    </div>
+
+    <!-- Critical badge -->
+    {% if critical_active > 0 %}
+    <div class="sidebar-alert-bar">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        <span>{{ critical_active }} incident(s) critique(s)</span>
+    </div>
+    {% endif %}
+
+    <!-- Nav links -->
+    <ul class="nav-menu">
+        <li class="nav-item {% if request.endpoint == 'dashboard' %}active{% endif %}">
+            <a href="{{ url_for('dashboard') }}">
+                <i class="bi bi-speedometer2"></i>
+                <span>Dashboard</span>
+            </a>
+        </li>
+        <li class="nav-item {% if request.endpoint in ['incidents','incident_detail'] %}active{% endif %}">
+            <a href="{{ url_for('incidents') }}">
+                <i class="bi bi-shield-exclamation"></i>
+                <span>Incidents</span>
+                {% if open_incidents > 0 %}
+                <span class="nav-badge danger">{{ open_incidents }}</span>
+                {% endif %}
+            </a>
+        </li>
+        <li class="nav-item {% if request.endpoint == 'alerts' %}active{% endif %}">
+            <a href="{{ url_for('alerts') }}">
+                <i class="bi bi-bell-fill"></i>
+                <span>Alertes</span>
+            </a>
+        </li>
+        <li class="nav-item {% if request.endpoint == 'mitigations' %}active{% endif %}">
+            <a href="{{ url_for('mitigations') }}">
+                <i class="bi bi-tools"></i>
+                <span>Mitigations</span>
+            </a>
+        </li>
+        <li class="nav-item {% if request.endpoint == 'authorized_aps' %}active{% endif %}">
+            <a href="{{ url_for('authorized_aps') }}">
+                <i class="bi bi-wifi"></i>
+                <span>APs Autorisés</span>
+            </a>
+        </li>
+        <li class="nav-divider"></li>
+        <li class="nav-item {% if request.endpoint == 'settings' %}active{% endif %}">
+            <a href="{{ url_for('settings') }}">
+                <i class="bi bi-gear-fill"></i>
+                <span>Paramètres</span>
+            </a>
+        </li>
+    </ul>
+
+    <!-- Sidebar footer -->
+    <div class="sidebar-footer">
+        <div class="sidebar-footer-info">
+            <i class="bi bi-database-fill"></i>
+            <span>SQLite · v1.0.0</span>
+        </div>
+    </div>
+</nav>
+
+<!-- ══════════════════════════════════════
+     MAIN CONTENT
+══════════════════════════════════════ -->
+<div id="main-content">
+
+    <!-- Topbar -->
+    <header class="topbar">
+        <div class="topbar-left">
+            <button class="sidebar-toggle" onclick="toggleSidebar()">
+                <i class="bi bi-list"></i>
+            </button>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-0">
+                    <li class="breadcrumb-item"><a href="{{ url_for('dashboard') }}">Home</a></li>
+                    {% block breadcrumb %}{% endblock %}
+                </ol>
+            </nav>
+        </div>
+        <div class="topbar-right">
+            <div class="topbar-indicator" id="autoRefreshBadge" title="Auto-refresh actif">
+                <span class="status-dot pulse-green"></span>
+                <span class="d-none d-md-inline">Live</span>
+                <span class="refresh-countdown" id="refreshCountdown">5s</span>
+            </div>
+            <div class="topbar-time" id="topbarTime"></div>
+        </div>
+    </header>
+
+    <!-- Flash messages -->
+    <div class="flash-container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        {% for category, message in messages %}
+        <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+            <i class="bi bi-{% if category == 'success' %}check-circle{% elif category == 'danger' %}x-circle{% else %}exclamation-triangle{% endif %}-fill me-2"></i>
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        {% endfor %}
+        {% endif %}
+        {% endwith %}
+    </div>
+
+    <!-- Page content -->
+    <main class="page-content">
+        {% block content %}{% endblock %}
+    </main>
+
+</div>
+
+<!-- ══════════════════════════════════════
+     SCRIPTS
+══════════════════════════════════════ -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% block scripts %}{% endblock %}
+
+</body>
+</html>
