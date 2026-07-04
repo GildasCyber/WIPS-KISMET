@@ -344,75 +344,75 @@ def run_full_containment(rogue_mac: str):
 # ── Thread B : confinement dynamique ──
 
 def containment_loop():
-        """
-        Relit shared_clients à chaque burst → tout nouveau client détecté
-        par discovery_loop est ciblé dès le burst suivant (~0.1s de latence).
-        """
-        counters = {"sent": 0}
-        lock     = threading.Lock()
-        max_duration = SCAN_INTERVAL * MAX_CONTAINMENT_CYCLES * MISS_THRESHOLD
+    """
+    Relit shared_clients à chaque burst → tout nouveau client détecté
+    par discovery_loop est ciblé dès le burst suivant (~0.1s de latence).
+    """
+    counters = {"sent": 0}
+    lock     = threading.Lock()
+    max_duration = SCAN_INTERVAL * MAX_CONTAINMENT_CYCLES * MISS_THRESHOLD
 
-        def make_frames(client_snapshot: set) -> list:
-            frames = [
-                # Broadcast permanent
+    def make_frames(client_snapshot: set) -> list:
+        frames = [
+            # Broadcast permanent
+            RadioTap()
+            / Dot11(addr1="ff:ff:ff:ff:ff:ff",
+                    addr2=rogue_mac, addr3=rogue_mac)
+            / Dot11Deauth(reason=7)
+        ]
+        for client_mac in client_snapshot:
+            # AP → client
+            frames.append(
                 RadioTap()
-                / Dot11(addr1="ff:ff:ff:ff:ff:ff",
+                / Dot11(addr1=client_mac,
                         addr2=rogue_mac, addr3=rogue_mac)
                 / Dot11Deauth(reason=7)
-            ]
-            for client_mac in client_snapshot:
-                # AP → client
-                frames.append(
-                    RadioTap()
-                    / Dot11(addr1=client_mac,
-                            addr2=rogue_mac, addr3=rogue_mac)
-                    / Dot11Deauth(reason=7)
-                )
-                # Client → AP (usurpation)
-                frames.append(
-                    RadioTap()
-                    / Dot11(addr1=rogue_mac,
-                            addr2=client_mac, addr3=rogue_mac)
-                    / Dot11Deauth(reason=7)
-                )
-            return frames
+            )
+            # Client → AP (usurpation)
+            frames.append(
+                RadioTap()
+                / Dot11(addr1=rogue_mac,
+                        addr2=client_mac, addr3=rogue_mac)
+                / Dot11Deauth(reason=7)
+            )
+        return frames
 
-        def worker():
-            local_count = 0
-            end_time    = time.time() + max_duration
+    def worker():
+        local_count = 0
+        end_time    = time.time() + max_duration
 
-            while not stop_event.is_set() and time.time() < end_time:
-                # Snapshot thread-safe des clients connus à cet instant
-                with clients_lock:
-                    snapshot = set(shared_clients)
+        while not stop_event.is_set() and time.time() < end_time:
+            # Snapshot thread-safe des clients connus à cet instant
+            with clients_lock:
+                snapshot = set(shared_clients)
 
-                frames = make_frames(snapshot)
+            frames = make_frames(snapshot)
 
-                try:
-                    sendp(frames * 5, iface=INTERFACE_MONITEUR,
-                          verbose=False, inter=0)
-                    local_count += len(frames) * 5
-                except Exception as e:
-                    logging.error(f"[MITIGATION RADIO] Erreur injection : {e}")
-                    break
+            try:
+                sendp(frames * 5, iface=INTERFACE_MONITEUR,
+                      verbose=False, inter=0)
+                local_count += len(frames) * 5
+            except Exception as e:
+                logging.error(f"[MITIGATION RADIO] Erreur injection : {e}")
+                break
 
-            with lock:
-                counters["sent"] += local_count
+        with lock:
+            counters["sent"] += local_count
 
-        pool = [
-            threading.Thread(target=worker, daemon=True)
-            for _ in range(CONTAINMENT_THREADS)
-        ]
-        for t in pool:
-            t.start()
-        for t in pool:
-            t.join(timeout=max_duration + 10)
+    pool = [
+        threading.Thread(target=worker, daemon=True)
+        for _ in range(CONTAINMENT_THREADS)
+    ]
+    for t in pool:
+        t.start()
+    for t in pool:
+        t.join(timeout=max_duration + 10)
 
-        logging.info(
-            f"[MITIGATION RADIO] Fin. "
-            f"{counters['sent']} trames | "
-            f"{len(shared_clients)} client(s) ciblé(s)"
-        )
+    logging.info(
+        f"[MITIGATION RADIO] Fin. "
+        f"{counters['sent']} trames | "
+        f"{len(shared_clients)} client(s) ciblé(s)"
+    )
         unregister_containment(rogue_mac)
 
     # ── Lancement parallèle ─────────────────────────────────────────────────
