@@ -203,36 +203,36 @@ def is_rogue_still_active(rogue_mac: str, iface: str,
     Retourne True si le BSSID est encore visible.
     """
     output_prefix = f"/tmp/wips_check_{rogue_mac.replace(':', '')}"
-
+    
     try:
         proc = subprocess.Popen([
             "airodump-ng", "--bssid", rogue_mac,
             "--output-format", "csv",
             "--write", output_prefix, iface
         ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
+    
         time.sleep(probe_duration)
         proc.terminate()
         proc.wait()
-
+    
         csv_path = output_prefix + "-01.csv"
         with open(csv_path, "r", errors="ignore") as f:
             content = f.read()
-
+    
         # Le BSSID apparaît dans la section APs si l'AP émet encore
         still_active = rogue_mac.upper() in content.upper()
-
+    
     except Exception as e:
         logging.warning(f"[RECHECK] Erreur vérification : {e}")
         still_active = False
-
+    
     finally:
         for f in glob.glob(output_prefix + "*"):
             try:
                 os.remove(f)
             except Exception:
                 pass
-
+    
     logging.info(
         f"[RECHECK] {rogue_mac} → "
         f"{'TOUJOURS ACTIF' if still_active else 'disparu du spectre'}"
