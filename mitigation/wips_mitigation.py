@@ -413,7 +413,7 @@ def containment_loop():
         f"{counters['sent']} trames | "
         f"{len(shared_clients)} client(s) ciblé(s)"
     )
-        unregister_containment(rogue_mac)
+    unregister_containment(rogue_mac)
 
     # ── Lancement parallèle ─────────────────────────────────────────────────
 
